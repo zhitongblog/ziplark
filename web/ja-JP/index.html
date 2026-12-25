@@ -34,7 +34,7 @@
   <meta name="twitter:title" content="Ziplark — すべてのアーカイブを、ひとつの小さなアプリで。" />
   <meta name="twitter:description" content="無料・高速・クロスプラットフォームのアーカイバー。ZIP · RAR · 7z · tar。デスクトップ + CLI + MCP。" />
   <meta name="twitter:image" content="https://ziplark.com/og.png?v=1" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -53,7 +53,7 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "author": { "@type": "Person", "name": "doaipm", "url": "https://doaipm.com" },
         "image": "https://ziplark.com/og.png?v=1",
-        "sameAs": ["https://github.com/zhitongblog/ziplark"]
+        "sameAs": ["https://github.com/zhitongblog/ziplark", "https://apps.apple.com/app/ziplark/id6834275634"]
       },
       {
         "@type": "WebSite",
@@ -127,10 +127,11 @@
       </p>
       <div class="cta">
         <a id="primary-dl" class="btn primary" href="#download">お使いの OS 向けにダウンロード</a>
+        <a id="mas-btn" class="btn ghost" href="https://apps.apple.com/app/ziplark/id6834275634" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43Zm3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854.023-.065-.597-.79-1.254-1.157a3.692 3.692 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.647-.125-1.333.131-1.824.328-.49.196-1.422.754-2.074 2.237-.652 1.482-.311 3.83-.067 4.56.244.729.625 1.924 1.273 2.796.576.984 1.34 1.667 1.659 1.899.319.232 1.219.386 1.843.067.502-.308 1.408-.485 1.766-.472.357.013 1.061.154 1.782.539.571.197 1.111.115 1.652-.105.541-.221 1.324-1.059 2.238-2.758.347-.79.505-1.217.473-1.282Z"/></svg>Mac App Store</a>
         <a id="star-btn" class="btn ghost" href="https://github.com/zhitongblog/ziplark" rel="noopener">★ GitHub で Star<span id="star-count"></span></a>
       </div>
       <p class="hero-stats" id="hero-stats" hidden></p>
-      <p class="hero-note" id="os-note">macOS 向けユニバーサルビルドは公証済み · Windows と Linux 用インストーラーも同梱</p>
+      <p class="hero-note" id="os-note"><a href="https://apps.apple.com/app/ziplark/id6834275634" target="_blank" rel="noopener">Mac App Store</a> で配信中 · macOS 向けユニバーサルビルドは公証済み · Windows と Linux 用インストーラーも同梱</p>
     </section>
 
     <section class="badges">
@@ -298,6 +299,7 @@ ziplark test    download.7z</code></pre>
           <h3>macOS</h3>
           <p class="muted">ユニバーサル · Apple Silicon と Intel · 公証済み</p>
           <a class="btn primary dl" data-asset="Ziplark-v{V}-macos-universal.dmg">.dmg をダウンロード</a>
+          <a class="btn ghost dl-mas" href="https://apps.apple.com/app/ziplark/id6834275634" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43Zm3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854.023-.065-.597-.79-1.254-1.157a3.692 3.692 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.647-.125-1.333.131-1.824.328-.49.196-1.422.754-2.074 2.237-.652 1.482-.311 3.83-.067 4.56.244.729.625 1.924 1.273 2.796.576.984 1.34 1.667 1.659 1.899.319.232 1.219.386 1.843.067.502-.308 1.408-.485 1.766-.472.357.013 1.061.154 1.782.539.571.197 1.111.115 1.652-.105.541-.221 1.324-1.059 2.238-2.758.347-.79.505-1.217.473-1.282Z"/></svg>Mac App Store</a>
           <p class="alt">または <code class="brew">brew install --cask zhitongblog/tap/ziplark</code></p>
           <p class="alt">CLI のみ：
             <a class="lnk" data-asset="ziplark-v{V}-aarch64-apple-darwin.tar.gz">arm64</a> ·
@@ -443,6 +445,8 @@ ziplark test    download.7z</code></pre>
     const primary = document.getElementById("primary-dl");
     primary.textContent = label;
     primary.href = BASE + asset.replaceAll("{V}", VERSION);
+    const masBtn = document.getElementById("mas-btn");
+    if (masBtn) masBtn.hidden = os !== "mac";
     const card = document.querySelector('.dl-card[data-os="' + os + '"]');
     if (card) card.classList.add("recommended");
 
