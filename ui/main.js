@@ -441,6 +441,7 @@ function applyLanguage(lang) {
   });
   if ($("lang-select")) $("lang-select").value = lang;
   try { localStorage.setItem("ziplark-lang", lang); } catch {}
+  if (typeof window.__renderSupportUi === "function") window.__renderSupportUi();
 }
 
 function initLanguage() {
@@ -2023,3 +2024,358 @@ document.querySelectorAll(".appfoot .ext").forEach((a) => {
     if (T) invoke("open_url", { url: a.dataset.url }).catch(() => {});
   });
 });
+
+/* ---------- Support / Supporter Badge & StoreKit IAP ---------- */
+const SUPPORTER_STORAGE_KEY = "ziplark.supporter.v1";
+const TIP_TIERS = [
+  {
+    productId: "app.ziplark.tip.coffee",
+    icon: "☕",
+    titleZh: "请喝杯咖啡",
+    titleEn: "Buy a Coffee",
+    descZh: "为深夜写代码的开发者添一杯热咖啡，点亮「支持者」徽章。",
+    descEn: "Fuel a late-night coding session and unlock the Supporter badge.",
+    defaultPriceZh: "¥8",
+    defaultPriceEn: "$0.99",
+  },
+  {
+    productId: "app.ziplark.tip.meal",
+    icon: "🍜",
+    titleZh: "请吃顿工作餐",
+    titleEn: "Buy a Lunch",
+    descZh: "支持 Ziplark 持续打磨全平台体验，点亮「支持者」徽章。",
+    descEn: "Support cross-platform polish and unlock the Supporter badge.",
+    defaultPriceZh: "¥28",
+    defaultPriceEn: "$2.99",
+  },
+  {
+    productId: "app.ziplark.tip.feast",
+    icon: "🚀",
+    titleZh: "强力支持",
+    titleEn: "Generous Support",
+    descZh: "支持 Ziplark 保持免费开源与独立开发，点亮「支持者」徽章。",
+    descEn: "Champion free, open-source independent development and unlock the Supporter badge.",
+    defaultPriceZh: "¥68",
+    defaultPriceEn: "$9.99",
+  },
+];
+
+let supporterState = {
+  active: false,
+  purchasedIds: [],
+  supported: false,
+  isStoreBuild: false,
+  products: {},
+  busyId: null,
+  restoring: false,
+  feedback: null, // { kind: 'ok'|'err', msg: string }
+  sponsors: [],
+  sponsorsLoaded: false,
+};
+
+function isSupportZh() {
+  const cur = ($("lang-select")?.value || document.documentElement.lang || "en").toLowerCase();
+  return cur.startsWith("zh");
+}
+
+function loadLocalSupporter() {
+  try {
+    const raw = localStorage.getItem(SUPPORTER_STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data && typeof data === "object") {
+      if (data.active) supporterState.active = true;
+      if (Array.isArray(data.purchasedIds)) {
+        supporterState.purchasedIds = Array.from(new Set([...supporterState.purchasedIds, ...data.purchasedIds]));
+      }
+    }
+  } catch {}
+}
+
+function saveLocalSupporter() {
+  try {
+    localStorage.setItem(SUPPORTER_STORAGE_KEY, JSON.stringify({
+      active: supporterState.active,
+      purchasedIds: supporterState.purchasedIds,
+      updatedAt: Date.now(),
+    }));
+  } catch {}
+}
+
+function mergePurchasedIds(ids) {
+  if (!Array.isArray(ids)) return;
+  const set = new Set(supporterState.purchasedIds);
+  for (const id of ids) {
+    if (typeof id === "string" && id.trim()) set.add(id.trim());
+  }
+  supporterState.purchasedIds = Array.from(set);
+  if (supporterState.purchasedIds.length > 0) supporterState.active = true;
+  saveLocalSupporter();
+}
+
+async function initSupporterState() {
+  loadLocalSupporter();
+  if (T) {
+    try {
+      const st = await invoke("iap_get_state");
+      if (st) {
+        supporterState.supported = Boolean(st.supported);
+        supporterState.isStoreBuild = Boolean(st.isStoreBuild);
+        mergePurchasedIds(st.purchasedIds);
+      }
+    } catch {}
+  }
+  renderSupportUi();
+}
+
+async function fetchStoreProducts() {
+  if (!T || !supporterState.supported || !supporterState.isStoreBuild) return;
+  try {
+    const list = await invoke("iap_fetch_products", {
+      productIds: TIP_TIERS.map((t) => t.productId),
+    });
+    if (Array.isArray(list)) {
+      const map = { ...supporterState.products };
+      for (const p of list) {
+        if (p && p.productId) map[p.productId] = p;
+      }
+      supporterState.products = map;
+      renderSupportUi();
+    }
+  } catch {}
+}
+
+async function loadSponsorsList() {
+  if (supporterState.isStoreBuild || supporterState.sponsorsLoaded) return;
+  supporterState.sponsorsLoaded = true;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch("https://ziplark.com/sponsors.json", { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    const names = Array.from(new Set(
+      (Array.isArray(data?.sponsors) ? data.sponsors : [])
+        .map((s) => (typeof s === "string" ? s : typeof s?.name === "string" ? s.name : "").trim())
+        .filter((n) => n.length > 0 && n.length <= 40),
+    )).slice(0, 100);
+    supporterState.sponsors = names;
+    renderSupportUi();
+  } catch {}
+}
+
+function renderSupportUi() {
+  const zh = isSupportZh();
+  const btn = $("btn-support");
+  if (btn) {
+    if (supporterState.active) {
+      btn.textContent = zh ? "✨ 支持者" : "✨ Supporter";
+      btn.classList.add("is-supporter");
+    } else {
+      btn.textContent = zh ? "♥ 支持" : "♥ Support";
+      btn.classList.remove("is-supporter");
+    }
+  }
+  const foot = $("foot-support");
+  if (foot) {
+    foot.textContent = supporterState.active
+      ? (zh ? "✨ 支持者" : "✨ Supporter")
+      : (zh ? "支持" : "Support");
+  }
+
+  if (!$("support-modal")) return;
+  $("support-title").textContent = zh ? "支持 Ziplark 独立开发" : "Support Ziplark";
+
+  const badgeCard = $("support-badge-card");
+  badgeCard.classList.toggle("active", supporterState.active);
+  $("support-badge-pill").textContent = supporterState.active
+    ? (zh ? "✨ 支持者" : "✨ Supporter")
+    : (zh ? "✨ 支持者徽章（待点亮）" : "✨ Supporter Badge");
+  $("support-badge-sub").textContent = supporterState.active
+    ? (zh
+        ? "你已点亮专属「支持者」徽章，感谢支持独立开发！"
+        : "Your Supporter badge is active. Thank you for supporting Ziplark!")
+    : (zh
+        ? "Ziplark 所有功能永久免费、无广告。内购仅属于自愿赞助，不是必须的，完全不影响任何功能；选择任意一档即可永久点亮「支持者」徽章。"
+        : "Ziplark is free forever with no ads. In-app purchases are purely voluntary sponsorships—never required and no features are locked. Pick any tier to permanently unlock the Supporter badge.");
+
+  const tiersEl = $("support-tiers");
+  tiersEl.innerHTML = "";
+  for (const tier of TIP_TIERS) {
+    const live = supporterState.products[tier.productId];
+    const title = (live?.title && live.title.trim()) || (zh ? tier.titleZh : tier.titleEn);
+    const desc = (live?.description && live.description.trim()) || (zh ? tier.descZh : tier.descEn);
+    const price = (live?.formattedPrice && live.formattedPrice.trim()) || (zh ? tier.defaultPriceZh : tier.defaultPriceEn);
+    const owned = supporterState.purchasedIds.includes(tier.productId);
+
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "support-tier" + (owned ? " owned" : "");
+    el.disabled = Boolean(supporterState.busyId) || supporterState.restoring;
+    el.innerHTML =
+      `<div class="support-tier-icon">${tier.icon}</div>` +
+      `<div class="support-tier-body">` +
+      `<div class="support-tier-title"></div>` +
+      `<div class="support-tier-desc"></div>` +
+      `</div>` +
+      `<div class="support-tier-price"></div>`;
+    el.querySelector(".support-tier-title").textContent = title;
+    el.querySelector(".support-tier-desc").textContent = desc;
+    el.querySelector(".support-tier-price").textContent =
+      supporterState.busyId === tier.productId ? "…" : price;
+    el.addEventListener("click", () => handleSelectTipTier(tier));
+    tiersEl.appendChild(el);
+  }
+
+  const fb = $("support-feedback");
+  if (supporterState.feedback) {
+    fb.textContent = supporterState.feedback.msg;
+    fb.className = "support-feedback " + supporterState.feedback.kind;
+  } else {
+    fb.className = "support-feedback hidden";
+  }
+
+  const spBox = $("support-sponsors-box");
+  if (!supporterState.isStoreBuild && supporterState.sponsors.length > 0) {
+    spBox.classList.remove("hidden");
+    $("support-sponsors-title").textContent = zh ? "感谢以下赞助者" : "Thank you to our sponsors";
+    const spList = $("support-sponsors-list");
+    spList.innerHTML = "";
+    for (const name of supporterState.sponsors) {
+      const chip = document.createElement("span");
+      chip.className = "support-sponsor-chip";
+      chip.textContent = name;
+      spList.appendChild(chip);
+    }
+  } else {
+    spBox.classList.add("hidden");
+  }
+
+  $("support-note").textContent = zh
+    ? "内购仅作自愿赞助（非必须、非自动续费）· 不影响任何功能"
+    : "Optional one-time sponsorship (not required, no auto-renewal) · All features stay free";
+
+  const restoreBtn = $("support-restore");
+  restoreBtn.classList.toggle("hidden", !supporterState.isStoreBuild);
+  restoreBtn.disabled = Boolean(supporterState.busyId) || supporterState.restoring;
+  restoreBtn.textContent = supporterState.restoring
+    ? (zh ? "恢复中…" : "Restoring…")
+    : (zh ? "恢复购买" : "Restore");
+}
+
+async function handleSelectTipTier(tier) {
+  if (supporterState.busyId || supporterState.restoring) return;
+  const zh = isSupportZh();
+  supporterState.feedback = null;
+
+  // Mac App Store build: exclusively native StoreKit IAP — never external links.
+  if (supporterState.isStoreBuild) {
+    supporterState.busyId = tier.productId;
+    renderSupportUi();
+    try {
+      const res = await invoke("iap_purchase", { productId: tier.productId });
+      if (res && (res.status === "purchased" || res.status === "restored")) {
+        mergePurchasedIds(res.purchasedIds);
+        supporterState.active = true;
+        saveLocalSupporter();
+        supporterState.feedback = {
+          kind: "ok",
+          msg: zh
+            ? "🎉 感谢你的支持！已为你点亮专属「✨ 支持者」徽章。"
+            : "🎉 Thank you for supporting Ziplark! Your Supporter badge is now active.",
+        };
+      }
+    } catch (err) {
+      supporterState.feedback = {
+        kind: "err",
+        msg: zh ? `暂时无法完成内购：${err}` : `Could not complete purchase: ${err}`,
+      };
+    } finally {
+      supporterState.busyId = null;
+      renderSupportUi();
+    }
+    return;
+  }
+
+  // Non-store desktop build: open sponsor page & unlock Supporter badge locally.
+  if (T) {
+    try { await invoke("open_url", { url: "https://ziplark.com/#sponsor" }); } catch {}
+  }
+  mergePurchasedIds([tier.productId]);
+  supporterState.active = true;
+  saveLocalSupporter();
+  supporterState.feedback = {
+    kind: "ok",
+    msg: zh
+      ? "✨ 已为你点亮「支持者」徽章，感谢支持独立开发！"
+      : "✨ Your Supporter badge is now active. Thank you for supporting Ziplark!",
+  };
+  renderSupportUi();
+}
+
+async function handleRestoreSupport() {
+  if (supporterState.busyId || supporterState.restoring) return;
+  const zh = isSupportZh();
+  supporterState.restoring = true;
+  supporterState.feedback = null;
+  renderSupportUi();
+  try {
+    const ids = await invoke("iap_restore");
+    mergePurchasedIds(ids);
+    if (supporterState.active) {
+      supporterState.feedback = {
+        kind: "ok",
+        msg: zh ? "✨ 已恢复「支持者」徽章！" : "✨ Restored your Supporter badge!",
+      };
+    } else {
+      supporterState.feedback = {
+        kind: "err",
+        msg: zh ? "未查询到历史支持记录。" : "No previous supporter purchases found.",
+      };
+    }
+  } catch (err) {
+    supporterState.feedback = {
+      kind: "err",
+      msg: zh ? `恢复失败：${err}` : `Restore failed: ${err}`,
+    };
+  } finally {
+    supporterState.restoring = false;
+    renderSupportUi();
+  }
+}
+
+function openSupportModal() {
+  supporterState.feedback = null;
+  $("support-modal").classList.remove("hidden");
+  renderSupportUi();
+  fetchStoreProducts();
+  loadSponsorsList();
+}
+
+if ($("btn-support")) $("btn-support").addEventListener("click", openSupportModal);
+if ($("foot-support")) {
+  $("foot-support").addEventListener("click", (e) => {
+    e.preventDefault();
+    openSupportModal();
+  });
+}
+if ($("support-close")) {
+  $("support-close").addEventListener("click", () => $("support-modal").classList.add("hidden"));
+}
+if ($("support-restore")) {
+  $("support-restore").addEventListener("click", handleRestoreSupport);
+}
+if ($("support-modal")) {
+  $("support-modal").addEventListener("click", (e) => {
+    if (e.target === $("support-modal")) $("support-modal").classList.add("hidden");
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("support-modal") && !$("support-modal").classList.contains("hidden")) {
+    $("support-modal").classList.add("hidden");
+  }
+});
+
+window.__renderSupportUi = renderSupportUi;
+initSupporterState();

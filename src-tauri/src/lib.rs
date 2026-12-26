@@ -13,6 +13,8 @@
 //!   progress and takes a "stop" answer from that same callback; we forward the
 //!   reports to the webview as events and answer "stop" when the window asks.
 
+mod iap;
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -872,7 +874,11 @@ pub fn run() {
             app_version,
             app_is_sandboxed,
             open_url,
-            reveal_in_file_manager
+            reveal_in_file_manager,
+            iap::iap_get_state,
+            iap::iap_fetch_products,
+            iap::iap_purchase,
+            iap::iap_restore
         ])
         .build(tauri::generate_context!())
         .expect("error while building Ziplark");

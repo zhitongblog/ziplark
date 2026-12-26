@@ -22,6 +22,7 @@
         </nav>
         <button id="btn-vault" class="ghost small-btn" title="Saved passwords (auto-tried on encrypted archives)" data-i18n="btn_vault">Passwords</button>
         <button id="btn-shell-menu" class="ghost small-btn" title="OS right-click context menu" data-i18n="btn_context_menu">Right-click menu</button>
+        <button id="btn-support" class="ghost small-btn support-pill" title="Support Ziplark">♥ Support</button>
         <select id="lang-select" class="lang-select" aria-label="Language">
           <option value="en">EN</option>
           <option value="zh-CN">简体中文</option>
@@ -177,6 +178,8 @@
       <a class="ext" data-url="https://ziplark.com">ziplark.com</a>
       <span class="sep">·</span>
       <a class="ext" data-url="https://doaipm.com">doaipm.com</a>
+      <span class="sep">·</span>
+      <a id="foot-support" class="foot-link" href="#">Support</a>
       <span class="sep">·</span>
       <span>MIT © 2026 doaipm</span>
     </footer>
@@ -336,6 +339,30 @@
           <button id="shell-uninstall" class="ghost" data-i18n="btn_remove">Remove</button>
           <button id="shell-install" class="primary" data-i18n="btn_install">Enable</button>
           <button id="shell-close" class="ghost" data-i18n="btn_close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Support / Supporter Badge modal -->
+    <div id="support-modal" class="modal hidden">
+      <div class="modal-card support-card">
+        <h3 id="support-title">Support Ziplark</h3>
+        <div id="support-badge-card" class="support-badge-card">
+          <div id="support-badge-pill" class="support-badge-pill">✨ Supporter Badge</div>
+          <p id="support-badge-sub" class="muted small"></p>
+        </div>
+        <div id="support-tiers" class="support-tiers"></div>
+        <div id="support-feedback" class="support-feedback hidden"></div>
+        <div id="support-sponsors-box" class="support-sponsors hidden">
+          <p id="support-sponsors-title" class="muted small"></p>
+          <div id="support-sponsors-list" class="support-sponsors-list"></div>
+        </div>
+        <div class="support-footer">
+          <span id="support-note" class="muted small"></span>
+          <div class="support-footer-actions">
+            <button id="support-restore" class="ghost small-btn hidden">Restore</button>
+            <button id="support-close" class="primary small-btn" data-i18n="btn_close">Close</button>
+          </div>
         </div>
       </div>
     </div>
